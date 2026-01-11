@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkillLens - Career Path Analyzer</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 SkillLens</h1>
+            <p class="subtitle">AI-Powered Career Path Analyzer & Learning Roadmap Generator</p>
+        </header>
+
+        <!-- Input Section -->
+        <div class="section" id="inputSection">
+            <h2>1️⃣ Your Profile</h2>
+            
+            <div class="form-group">
+                <label>Resume Upload (PDF)</label>
+                <div class="file-upload" onclick="document.getElementById('resumeFile').click()">
+                    <input type="file" id="resumeFile" accept=".pdf" onchange="handleResumeUpload(event)">
+                    <p>📄 Click to upload PDF resume (or drag & drop)</p>
+                    <small id="resumeStatus"></small>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Manual Skill Input <span id="skillCount">(0 skills added)</span></label>
+                <div class="skill-input-wrapper">
+                    <div class="skill-input-group">
+                        <input type="text" 
+                               id="skillName" 
+                               placeholder="Start typing a skill (e.g., Python, React, SQL, Machine Learning...)" 
+                               onkeypress="handleSkillKeyPress(event)"
+                               oninput="handleSkillInput(event)"
+                               onfocus="showAutocomplete()"
+                               onblur="hideAutocomplete()"
+                               autocomplete="off">
+                        <select id="skillLevel">
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                        </select>
+                        <button class="btn btn-small" onclick="addSkill()">Add Skill</button>
+                    </div>
+                    <div id="autocompleteSuggestions" class="autocomplete-suggestions"></div>
+                </div>
+                <div id="addedSkills"></div>
+            </div>
+
+            <div class="form-group">
+                <label>Preferred Job Role</label>
+                <select id="preferredRole">
+                    <option value="">Select a role...</option>
+                </select>
+            </div>
+
+            <div class="grid">
+                <div class="form-group">
+                    <label>Available Preparation Time (months)</label>
+                    <input type="number" id="availableMonths" min="1" max="24" value="6">
+                </div>
+
+                <div class="form-group">
+                    <label>College Tier</label>
+                    <select id="collegeTier">
+                        <option value="Tier 1">Tier 1</option>
+                        <option value="Tier 2" selected>Tier 2</option>
+                        <option value="Tier 3">Tier 3</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Current Semester/Year</label>
+                    <input type="text" id="currentSemester" placeholder="e.g., 3rd Year, 6th Semester">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Soft Skills (optional)</label>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" value="communication" id="soft1">
+                        <label for="soft1">Communication</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" value="teamwork" id="soft2">
+                        <label for="soft2">Teamwork</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" value="problem solving" id="soft3">
+                        <label for="soft3">Problem Solving</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" value="leadership" id="soft4">
+                        <label for="soft4">Leadership</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" value="analytical thinking" id="soft5">
+                        <label for="soft5">Analytical Thinking</label>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn" onclick="analyze()" style="width: 100%; padding: 18px; font-size: 1.2em; margin-top: 10px;">
+                🚀 Analyze My Career Path
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div class="section hidden" id="resultsSection">
+            <h2>📊 Analysis Results</h2>
+            <div id="resultsContent"></div>
+        </div>
+
+        <!-- What-If Simulation Section -->
+        <div class="section hidden" id="simulationSection">
+            <h2>🔄 What-If Simulation</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 25px;">Adjust parameters to see how it affects your career path:</p>
+            
+            <div class="grid" style="margin-top: 20px;">
+                <div class="form-group">
+                    <label>Available Time (months)</label>
+                    <input type="number" id="simTime" min="1" max="24" value="6" onchange="runSimulation()">
+                </div>
+                <div class="form-group">
+                    <label>College Tier</label>
+                    <select id="simTier" onchange="runSimulation()">
+                        <option value="Tier 1">Tier 1</option>
+                        <option value="Tier 2" selected>Tier 2</option>
+                        <option value="Tier 3">Tier 3</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Preferred Role</label>
+                    <select id="simRole" onchange="runSimulation()">
+                        <option value="">Auto-select best fit</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Add/Remove Skills for Simulation</label>
+                <div class="skill-input-group">
+                    <input type="text" id="simSkillName" placeholder="e.g., Python, React">
+                    <select id="simSkillLevel">
+                        <option value="Beginner">Beginner</option>
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Advanced">Advanced</option>
+                    </select>
+                    <button class="btn btn-small" onclick="addSimSkill()">Add</button>
+                </div>
+                <div id="simSkills"></div>
+            </div>
+
+            <button class="btn" onclick="runSimulation()" style="width: 100%;">
+                🔄 Run Simulation
+            </button>
+
+            <div id="simulationResults" style="margin-top: 30px;"></div>
+        </div>
+
+        <div class="disclaimer">
+            <strong>Disclaimer:</strong> Scores, roadmap, and salary expectations are guidance-based and not absolute hiring decisions. Actual outcomes may vary based on market conditions, interview performance, and other factors.
+        </div>
+    </div>
+
+    <script>
+        // Auto-detect API base URL
+        const API_BASE = window.location.origin + '/api';
+        let resumeSkills = [];
+        let manualSkills = [];
+        let analysisResults = null;
+        let selectedAutocompleteIndex = -1;
+
+        // Popular skills database for autocomplete
+        const popularSkills = [
+            { name: 'Python', category: 'Programming' },
+            { name: 'JavaScript', category: 'Programming' },
+            { name: 'Java', category: 'Programming' },
+            { name: 'React', category: 'Frontend' },
+            { name: 'Node.js', category: 'Backend' },
+            { name: 'SQL', category: 'Database' },
+            { name: 'MongoDB', category: 'Database' },
+            { name: 'PostgreSQL', category: 'Database' },
+            { name: 'HTML', category: 'Frontend' },
+            { name: 'CSS', category: 'Frontend' },
+            { name: 'TypeScript', category: 'Programming' },
+            { name: 'Angular', category: 'Frontend' },
+            { name: 'Vue.js', category: 'Frontend' },
+            { name: 'Django', category: 'Backend' },
+            { name: 'Flask', category: 'Backend' },
+            { name: 'Express.js', category: 'Backend' },
+            { name: 'Machine Learning', category: 'AI/ML' },
+            { name: 'Deep Learning', category: 'AI/ML' },
+            { name: 'TensorFlow', category: 'AI/ML' },
+            { name: 'PyTorch', category: 'AI/ML' },
+            { name: 'Scikit-learn', category: 'AI/ML' },
+            { name: 'Data Science', category: 'Data' },
+            { name: 'Data Analysis', category: 'Data' },
+            { name: 'Pandas', category: 'Data' },
+            { name: 'NumPy', category: 'Data' },
+            { name: 'Excel', category: 'Business' },
+            { name: 'Tableau', category: 'Business' },
+            { name: 'Power BI', category: 'Business' },
+            { name: 'Docker', category: 'DevOps' },
+            { name: 'Kubernetes', category: 'DevOps' },
+            { name: 'AWS', category: 'Cloud' },
+            { name: 'Azure', category: 'Cloud' },
+            { name: 'GCP', category: 'Cloud' },
+            { name: 'Git', category: 'DevOps' },
+            { name: 'Linux', category: 'DevOps' },
+            { name: 'CI/CD', category: 'DevOps' },
+            { name: 'Jenkins', category: 'DevOps' },
+            { name: 'Cybersecurity', category: 'Security' },
+            { name: 'Networking', category: 'Security' },
+            { name: 'Penetration Testing', category: 'Security' },
+            { name: 'Agile', category: 'Methodology' },
+            { name: 'Scrum', category: 'Methodology' },
+            { name: 'Jira', category: 'Tools' },
+            { name: 'REST API', category: 'Backend' },
+            { name: 'GraphQL', category: 'Backend' },
+            { name: 'Microservices', category: 'Architecture' },
+            { name: 'System Design', category: 'Architecture' },
+            { name: 'Verilog', category: 'Hardware' },
+            { name: 'VLSI', category: 'Hardware' }
+        ];
+
+        // Load roles on page load
+        window.onload = async () => {
+            try {
+                const response = await fetch(`${API_BASE}/roles`);
+                const data = await response.json();
+                const select = document.getElementById('preferredRole');
+                data.roles.forEach(role => {
+                    const option = document.createElement('option');
+                    option.value = role;
+                    option.textContent = role;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading roles:', error);
+            }
+            
+            // Initialize skill display
+            updateSkillDisplay();
+        };
+
+        // Autocomplete functionality
+        function handleSkillInput(event) {
+            const input = event.target;
+            const value = input.value.trim().toLowerCase();
+            const suggestionsDiv = document.getElementById('autocompleteSuggestions');
+            
+            if (value.length < 1) {
+                suggestionsDiv.classList.remove('show');
+                return;
+            }
+
+            // Filter skills
+            const filtered = popularSkills.filter(skill => 
+                skill.name.toLowerCase().includes(value)
+            ).slice(0, 8);
+
+            if (filtered.length === 0) {
+                suggestionsDiv.classList.remove('show');
+                return;
+            }
+
+            // Display suggestions
+            suggestionsDiv.innerHTML = filtered.map((skill, index) => `
+                <div class="autocomplete-item" 
+                     data-skill="${skill.name}"
+                     onmouseenter="selectAutocompleteItem(${index})"
+                     onclick="selectSkillFromAutocomplete('${skill.name}')">
+                    <span>${skill.name}</span>
+                    <span class="skill-category">${skill.category}</span>
+                </div>
+            `).join('');
+
+            suggestionsDiv.classList.add('show');
+            selectedAutocompleteIndex = -1;
+        }
+
+        function selectAutocompleteItem(index) {
+            const items = document.querySelectorAll('.autocomplete-item');
+            items.forEach((item, i) => {
+                item.classList.toggle('selected', i === index);
+            });
+            selectedAutocompleteIndex = index;
+        }
+
+        function selectSkillFromAutocomplete(skillName) {
+            document.getElementById('skillName').value = skillName;
+            document.getElementById('autocompleteSuggestions').classList.remove('show');
+            document.getElementById('skillName').focus();
+        }
+
+        function showAutocomplete() {
+            const input = document.getElementById('skillName');
+            if (input.value.trim().length > 0) {
+                handleSkillInput({ target: input });
+            }
+        }
+
+        function hideAutocomplete() {
+            // Delay to allow click events
+            setTimeout(() => {
+                document.getElementById('autocompleteSuggestions').classList.remove('show');
+            }, 200);
+        }
+
+        // Handle keyboard navigation in autocomplete
+        document.addEventListener('keydown', (e) => {
+            const suggestionsDiv = document.getElementById('autocompleteSuggestions');
+            if (!suggestionsDiv.classList.contains('show')) return;
+
+            const items = document.querySelectorAll('.autocomplete-item');
+            
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedAutocompleteIndex = Math.min(selectedAutocompleteIndex + 1, items.length - 1);
+                selectAutocompleteItem(selectedAutocompleteIndex);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedAutocompleteIndex = Math.max(selectedAutocompleteIndex - 1, -1);
+                if (selectedAutocompleteIndex >= 0) {
+                    selectAutocompleteItem(selectedAutocompleteIndex);
+                }
+            } else if (e.key === 'Enter' && selectedAutocompleteIndex >= 0) {
+                e.preventDefault();
+                const selectedItem = items[selectedAutocompleteIndex];
+                if (selectedItem) {
+                    selectSkillFromAutocomplete(selectedItem.dataset.skill);
+                }
+            }
+        });
+
+        async function handleResumeUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('resumeStatus').textContent = 'Uploading...';
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch(`${API_BASE}/upload-resume`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    resumeSkills = data.extracted_skills;
+                    document.getElementById('resumeStatus').textContent = 
+                        `✅ Extracted ${resumeSkills.length} skills from resume`;
+                } else {
+                    document.getElementById('resumeStatus').textContent = '❌ Error: ' + data.error;
+                }
+            } catch (error) {
+                document.getElementById('resumeStatus').textContent = '❌ Upload failed';
+                console.error(error);
+            }
+        }
+
+        function addSkill() {
+            const nameInput = document.getElementById('skillName');
+            const name = nameInput.value.trim();
+            const level = document.getElementById('skillLevel').value;
+
+            if (!name) {
+                alert('Please enter a skill name');
+                nameInput.focus();
+                return;
+            }
+
+            // Check for duplicates
+            const isDuplicate = manualSkills.some(skill => 
+                skill.name.toLowerCase() === name.toLowerCase()
+            );
+
+            if (isDuplicate) {
+                if (!confirm(`Skill "${name}" is already added. Add it again?`)) {
+                    return;
+                }
+            }
+
+            manualSkills.push({ name, level });
+            updateSkillDisplay();
+            nameInput.value = '';
+            nameInput.focus();
+            document.getElementById('autocompleteSuggestions').classList.remove('show');
+            
+            console.log('Skills added:', manualSkills.length, manualSkills);
+        }
+
+        function handleSkillKeyPress(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const suggestionsDiv = document.getElementById('autocompleteSuggestions');
+                if (suggestionsDiv.classList.contains('show') && selectedAutocompleteIndex >= 0) {
+                    const items = document.querySelectorAll('.autocomplete-item');
+                    const selectedItem = items[selectedAutocompleteIndex];
+                    if (selectedItem) {
+                        selectSkillFromAutocomplete(selectedItem.dataset.skill);
+                        return;
+                    }
+                }
+                addSkill();
+            }
+        }
+
+        function removeSkill(index) {
+            if (confirm('Remove this skill?')) {
+                manualSkills.splice(index, 1);
+                updateSkillDisplay();
+            }
+        }
+
+        function updateSkillDisplay() {
+            const container = document.getElementById('addedSkills');
+            const skillCount = document.getElementById('skillCount');
+            
+            if (skillCount) {
+                skillCount.textContent = `(${manualSkills.length} skill${manualSkills.length !== 1 ? 's' : ''} added)`;
+            }
+            
+            container.innerHTML = '';
+            
+            if (manualSkills.length === 0) {
+                container.innerHTML = '<div class="empty-state">No skills added yet. Add skills above.</div>';
+                return;
+            }
+            
+            manualSkills.forEach((skill, index) => {
+                const tag = document.createElement('div');
+                tag.className = 'skill-tag';
+                tag.innerHTML = `
+                    <span>${skill.name}</span>
+                    <span class="level">(${skill.level})</span>
+                    <button class="remove-btn" onclick="removeSkill(${index})" title="Remove skill">×</button>
+                `;
+                container.appendChild(tag);
+            });
+            
+            console.log('Updated skills display. Total:', manualSkills.length);
+        }
+
+        async function analyze() {
+            const preferredRole = document.getElementById('preferredRole').value;
+            const availableMonths = parseInt(document.getElementById('availableMonths').value);
+            const collegeTier = document.getElementById('collegeTier').value;
+            const currentSemester = document.getElementById('currentSemester').value;
+            
+            const softSkills = Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => cb.value);
+
+            console.log('Analyzing with:', {
+                manualSkills: manualSkills.length,
+                resumeSkills: resumeSkills.length,
+                manualSkillsList: manualSkills
+            });
+
+            if (manualSkills.length === 0 && resumeSkills.length === 0) {
+                alert('Please add at least one skill (manually or via resume)\n\n' +
+                      `Current state: Manual skills: ${manualSkills.length}, Resume skills: ${resumeSkills.length}`);
+                return;
+            }
+
+            document.getElementById('resultsSection').classList.remove('hidden');
+            document.getElementById('resultsContent').innerHTML = '<div class="loading">⏳ Analyzing your skills and generating roadmap...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        manual_skills: manualSkills,
+                        resume_skills: resumeSkills,
+                        preferred_role: preferredRole,
+                        available_months: availableMonths,
+                        college_tier: collegeTier,
+                        current_semester: currentSemester,
+                        soft_skills: softSkills
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    analysisResults = data;
+                    displayResults(data);
+                } else {
+                    document.getElementById('resultsContent').innerHTML = 
+                        `<div class="warning">❌ Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('resultsContent').innerHTML = 
+                    `<div class="warning">❌ Error connecting to server: ${error.message}</div>`;
+                console.error(error);
+            }
+        }
+
+        function displayResults(data) {
+            const container = document.getElementById('resultsContent');
+            let html = '';
+
+            const bestFit = data.best_fit_role;
+            const bestFitData = data.role_scores[bestFit];
+            html += `
+                <div class="role-card best-fit">
+                    <div class="role-header">
+                        <div class="role-name">⭐ Best Fit: ${bestFit}</div>
+                        <div class="readiness-score ${getScoreClass(bestFitData.readiness_score)}">
+                            ${bestFitData.readiness_score}%
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${bestFitData.readiness_score}%">
+                            ${bestFitData.readiness_score}% Ready
+                        </div>
+                    </div>
+                    <p><strong>Confidence:</strong> ${bestFitData.confidence}%</p>
+                    <p><strong>Time Feasible:</strong> ${bestFitData.time_feasible ? '✅ Yes' : '⚠️ May need more time'}</p>
+                    ${bestFitData.skill_gaps.length > 0 ? 
+                        `<p><strong>Skill Gaps:</strong> ${bestFitData.skill_gaps.join(', ')}</p>` : 
+                        '<p><strong>✅ All core skills covered!</strong></p>'
+                    }
+                </div>
+            `;
+
+            const careerPred = data.career_predictions[bestFit];
+            html += `
+                <div class="section">
+                    <h3>💰 Expected Career Level & Salary</h3>
+                    <p><strong>Level:</strong> ${careerPred.career_level}</p>
+                    <p><strong>Expected Salary Range:</strong> 
+                        <span class="salary-badge">₹${careerPred.salary_range.min}L - ₹${careerPred.salary_range.max}L</span>
+                        (Estimated: ₹${careerPred.salary_range.estimated}L)
+                    </p>
+                    ${careerPred.next_level ? 
+                        `<p><strong>Gap to ${careerPred.next_level}:</strong> ${careerPred.gap_to_next_level}%</p>` : 
+                        '<p><strong>🎉 You\'re at the highest level!</strong></p>'
+                    }
+                </div>
+            `;
+
+            html += `
+                <div class="section">
+                    <h3>🗺️ Learning Roadmap</h3>
+                    <p><strong>Total Duration:</strong> ${data.roadmap.total_duration_months} months 
+                    (${data.roadmap.total_duration_weeks} weeks)</p>
+                    ${!data.roadmap.feasible ? 
+                        '<div class="warning">⚠️ Roadmap exceeds available time. Consider extending preparation period or focusing on high-priority skills.</div>' : 
+                        '<div class="info">✅ Roadmap is feasible within your available time!</div>'
+                    }
+            `;
+
+            data.roadmap.phases.forEach(phase => {
+                html += `
+                    <div class="roadmap-phase">
+                        <h4>Phase ${phase.phase} (Weeks ${phase.start_week + 1}-${phase.end_week})</h4>
+                        ${phase.skills.map(skill => `
+                            <div class="roadmap-skill">
+                                <div>
+                                    <strong>${skill.skill}</strong><br>
+                                    <small>${skill.current_level} → ${skill.target_level}</small>
+                                    ${skill.sub_skills.length > 0 ? 
+                                        `<br><small>Focus: ${skill.sub_skills.join(', ')}</small>` : ''
+                                    }
+                                </div>
+                                <div><strong>${skill.duration_weeks} weeks</strong></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            html += `
+                <div class="section">
+                    <h3>🔄 Alternative Roles</h3>
+            `;
+            data.alternative_roles.forEach(alt => {
+                const altData = data.role_scores[alt.role];
+                html += `
+                    <div class="role-card">
+                        <div class="role-header">
+                            <div class="role-name">${alt.role}</div>
+                            <div class="readiness-score ${getScoreClass(alt.readiness_score)}">
+                                ${alt.readiness_score}%
+                            </div>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${alt.readiness_score}%">
+                                ${alt.readiness_score}% Ready
+                            </div>
+                        </div>
+                        <p><strong>Time Feasible:</strong> ${alt.time_feasible ? '✅' : '⚠️'}</p>
+                        <p><strong>Skill Gaps:</strong> ${alt.skill_gaps_count}</p>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            html += `
+                <div class="section">
+                    <h3>📈 Role Comparison</h3>
+                    <div class="chart-container">
+                        <canvas id="roleComparisonChart"></canvas>
+                    </div>
+                </div>
+            `;
+
+            html += `
+                <div class="section">
+                    <h3>🎯 Skill Coverage for ${bestFit}</h3>
+                    <div class="chart-container">
+                        <canvas id="skillRadarChart"></canvas>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = html;
+
+            renderRoleComparisonChart(data.role_scores);
+            renderSkillRadarChart(bestFit, bestFitData.skill_scores);
+        }
+
+        function getScoreClass(score) {
+            if (score >= 70) return '';
+            if (score >= 40) return 'medium';
+            return 'low';
+        }
+
+        function renderRoleComparisonChart(roleScores) {
+            const ctx = document.getElementById('roleComparisonChart').getContext('2d');
+            const roles = Object.keys(roleScores);
+            const scores = roles.map(r => roleScores[r].readiness_score);
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: roles,
+                    datasets: [{
+                        label: 'Readiness Score (%)',
+                        data: scores,
+                        backgroundColor: scores.map(s => 
+                            s >= 70 ? '#10b981' : s >= 40 ? '#f59e0b' : '#ef4444'
+                        )
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 100 }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function renderSkillRadarChart(roleName, skillScores) {
+            const ctx = document.getElementById('skillRadarChart').getContext('2d');
+            const skills = Object.keys(skillScores);
+            const scores = skills.map(s => skillScores[s].score * 100);
+
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: skills,
+                    datasets: [{
+                        label: 'Skill Level',
+                        data: scores,
+                        backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                        borderColor: 'rgba(99, 102, 241, 1)',
+                        pointBackgroundColor: 'rgba(99, 102, 241, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: { beginAtZero: true, max: 100 }
+                    }
+                }
+            });
+        }
+
+        // What-If Simulation Functions
+        let simSkills = [];
+
+        function addSimSkill() {
+            const name = document.getElementById('simSkillName').value.trim();
+            const level = document.getElementById('simSkillLevel').value;
+
+            if (!name) {
+                alert('Please enter a skill name');
+                return;
+            }
+
+            simSkills.push({ name, level });
+            updateSimSkillDisplay();
+            document.getElementById('simSkillName').value = '';
+        }
+
+        function removeSimSkill(index) {
+            simSkills.splice(index, 1);
+            updateSimSkillDisplay();
+        }
+
+        function updateSimSkillDisplay() {
+            const container = document.getElementById('simSkills');
+            container.innerHTML = '';
+            simSkills.forEach((skill, index) => {
+                const tag = document.createElement('div');
+                tag.className = 'skill-tag';
+                tag.innerHTML = `
+                    <span>${skill.name}</span>
+                    <span class="level">(${skill.level})</span>
+                    <button class="remove-btn" onclick="removeSimSkill(${index})">×</button>
+                `;
+                container.appendChild(tag);
+            });
+        }
+
+        async function runSimulation() {
+            if (!analysisResults) {
+                alert('Please run initial analysis first');
+                return;
+            }
+
+            const simTime = parseInt(document.getElementById('simTime').value);
+            const simTier = document.getElementById('simTier').value;
+            const simRole = document.getElementById('simRole').value;
+            const softSkills = Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => cb.value);
+
+            const combinedSkills = [...manualSkills, ...simSkills];
+
+            document.getElementById('simulationResults').innerHTML = '<div class="loading">⏳ Running simulation...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/simulate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        manual_skills: combinedSkills,
+                        resume_skills: resumeSkills,
+                        preferred_role: simRole,
+                        available_months: simTime,
+                        college_tier: simTier,
+                        soft_skills: softSkills
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displaySimulationResults(data, analysisResults);
+                } else {
+                    document.getElementById('simulationResults').innerHTML = 
+                        `<div class="warning">❌ Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('simulationResults').innerHTML = 
+                    `<div class="warning">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        function displaySimulationResults(simData, originalData) {
+            const container = document.getElementById('simulationResults');
+            const targetRole = simData.target_role;
+            const simRoleData = simData.role_scores[targetRole];
+            const originalRoleData = originalData.role_scores[targetRole] || { readiness_score: 0 };
+
+            const scoreDiff = simRoleData.readiness_score - originalRoleData.readiness_score;
+            const careerPred = simData.career_predictions[targetRole];
+            const originalCareerPred = originalData.career_predictions[targetRole] || { salary_range: { estimated: 0 } };
+
+            let html = `
+                <div class="role-card" style="border-color: var(--primary-color);">
+                    <h3>📊 Simulation Results for ${targetRole}</h3>
+                    <div class="role-header">
+                        <div><strong>Readiness Score:</strong></div>
+                        <div class="readiness-score ${getScoreClass(simRoleData.readiness_score)}">
+                            ${simRoleData.readiness_score}%
+                            ${scoreDiff !== 0 ? `<small style="color: ${scoreDiff > 0 ? '#10b981' : '#ef4444'};"> (${scoreDiff > 0 ? '+' : ''}${scoreDiff.toFixed(1)}%)</small>` : ''}
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${simRoleData.readiness_score}%">
+                            ${simRoleData.readiness_score}% Ready
+                        </div>
+                    </div>
+                    <p><strong>Career Level:</strong> ${careerPred.career_level}</p>
+                    <p><strong>Expected Salary:</strong> 
+                        <span class="salary-badge">₹${careerPred.salary_range.estimated}L</span>
+                        ${originalCareerPred.salary_range.estimated ? 
+                            `(${careerPred.salary_range.estimated - originalCareerPred.salary_range.estimated > 0 ? '+' : ''}${(careerPred.salary_range.estimated - originalCareerPred.salary_range.estimated).toFixed(1)}L vs original)` : ''
+                        }
+                    </p>
+                    <p><strong>Roadmap Duration:</strong> ${simData.roadmap.total_duration_months} months</p>
+                    <p><strong>Time Feasible:</strong> ${simRoleData.time_feasible ? '✅ Yes' : '⚠️ May need more time'}</p>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        // Initialize simulation section when results are displayed
+        const originalDisplayResults = displayResults;
+        displayResults = function(data) {
+            originalDisplayResults(data);
+            document.getElementById('simulationSection').classList.remove('hidden');
+            
+            const simRoleSelect = document.getElementById('simRole');
+            simRoleSelect.innerHTML = '<option value="">Auto-select best fit</option>';
+            Object.keys(data.role_scores).forEach(role => {
+                const option = document.createElement('option');
+                option.value = role;
+                option.textContent = role;
+                if (role === data.best_fit_role) option.selected = true;
+                simRoleSelect.appendChild(option);
+            });
+        };
+    </script>
+</body>
+</html>
